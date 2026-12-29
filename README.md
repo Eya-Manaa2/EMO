@@ -9,9 +9,55 @@ explications, biais, et reproductibilité.
 | | |
 |---|---|
 | Entraînement | **RAVDESS** (24 acteurs, 12 F / 12 H), clips audio+vidéo de parole |
-| Généralisation | **CREMA-D** (91 acteurs, autre studio, autres phrases) |
+| Généralisation | **CREMA-D** (91 acteurs, autre studio, autres phrases). Lancement publié : sous-échantillon de 1 539 clips couvrant les 91 acteurs |
 | Classes | 6 émotions communes : neutral, happy, sad, angry, fearful, disgust |
 | Protocole | CV **par acteur** (6 folds × 5 graines) + RAVDESS → CREMA-D (5 graines) |
+| Ce qui est entraîné | **Encodeurs pré-entraînés gelés** (AST sur AudioSet, ResNet-50 sur ImageNet) **+ têtes temporelles entraînées** (BiGRU ou petit Transformer). Aucun fine-tuning des encodeurs, pas d'entraînement de bout en bout. |
+
+
+## Résultats (vraies données)
+
+Lancement du 22/12/2026 sur CPU. RAVDESS complet : 1 056 clips, 24 acteurs. CREMA-D : 1 539 clips sur
+7 442, tirés par acteur pour couvrir les 91 acteurs. Tous les chiffres sont des moyennes sur 5 graines,
+avec un IC 95 % de Student. Hasard = 16,7 % d'UAR (rappel moyen non pondéré).
+Détails et figures : [`RESULTATS.md`](RESULTATS.md) et le dossier [`resultats/`](resultats/).
+
+**1. RAVDESS, validation croisée par acteur** (les acteurs de test ne sont jamais vus à l'entraînement)
+
+| Modèle | UAR % [IC 95 %] | ECE avant → après temperature scaling | Écart F − M (UAR, points) [IC 95 % bootstrap acteurs] |
+|---|---|---|---|
+| Audio seul | 57,1 [55,0 ; 59,1] | 0,109 → 0,069 | +1,3 [−4,5 ; +7,0] |
+| Vidéo seule | 52,8 [51,3 ; 54,2] | 0,082 → 0,087 | −0,7 [−11,2 ; +10,8] |
+| **Fusion précoce** | **66,7 [64,8 ; 68,6]** | 0,112 → 0,076 | +1,6 [−7,4 ; +11,6] |
+| Fusion tardive | 63,1 [59,8 ; 66,5] | 0,083 → 0,071 | +1,3 [−4,4 ; +6,9] |
+
+La fusion précoce gagne +9,6 points d'UAR sur l'audio seul, IC [+4,4 ; +14,5] (écart apparié, bootstrap
+sur les acteurs). Sur RAVDESS, aucun écart de genre n'est significatif.
+
+**2. Généralisation RAVDESS → CREMA-D : avec et sans adaptation**
+
+| Modèle | UAR % sans adaptation | UAR % avec adaptation* | ECE après TS : sans → avec | Écart F − M avec adaptation |
+|---|---|---|---|---|
+| Audio seul | 22,9 [21,2 ; 24,5] | 37,1 [35,3 ; 39,0] | 0,405 → 0,220 | +5,6 [+1,7 ; +9,5] |
+| Vidéo seule | 18,5 [17,0 ; 19,9] | 32,5 [31,2 ; 33,8] | 0,132 → 0,187 | −0,4 [−5,3 ; +4,8] |
+| Fusion précoce | 20,1 [17,8 ; 22,3] | **42,7 [41,4 ; 44,0]** | 0,470 → 0,220 | +4,9 [−0,7 ; +10,3] |
+| Fusion tardive | 22,8 [20,5 ; 25,1] | 38,9 [37,2 ; 40,7] | 0,408 → 0,234 | +5,1 [+1,2 ; +9,0] |
+
+\* **Adaptation de domaine non supervisée** (`eval.target_standardize: true`) : on aligne la moyenne et
+l'écart-type de chaque dimension des vecteurs CREMA-D sur ceux de RAVDESS. Aucune étiquette CREMA-D n'est
+utilisée, mais **les statistiques sont calculées sur les clips de test eux-mêmes** (adaptation transductive).
+Le chiffre sans adaptation (~20 %) est le vrai score de transfert direct. Le chiffre avec adaptation (~43 %)
+suppose qu'on dispose des enregistrements du nouveau corpus, sans leurs étiquettes.
+
+**À retenir.**
+* La fusion aide nettement dans le même corpus.
+* Le transfert direct vers un autre corpus échoue : les modèles s'effondrent sur une ou deux classes.
+* Hors domaine, la confiance n'est plus honnête : l'ECE monte de ~0,07 à 0,2–0,5, et la température
+  apprise sur RAVDESS ne suffit pas.
+* Un piège rencontré en chemin : sans normalisation du volume, l'audio prédisait « fearful » pour 92 % de
+  CREMA-D, enregistré ~4× plus fort (détails en section 7).
+
+![Diagrammes de fiabilité, RAVDESS → CREMA-D](resultats/real_cpu/fig_reliability_cross.png)
 
 ---
 
@@ -23,7 +69,10 @@ explications, biais, et reproductibilité.
 | CREMA-D — Cao et al., *IEEE TAC* 2014, [GitHub](https://github.com/CheyneyComputerScience/CREMA-D) | **ODbL 1.0** (base) + **DbCL 1.0** (contenu) : citation et partage à l'identique des bases dérivées | libre, fichiers en **Git LFS** | ~6 Go (AudioWAV + VideoFlash) |
 
 Un projet académique non commercial respecte ces deux licences. Il ne faut **pas** redistribuer les
-vidéos, et il faut citer les deux articles (références en bas).
+vidéos, et il faut citer les deux articles (références en bas). Ce dépôt ne contient aucune donnée de ces corpus :
+seulement le code (licence dans [`LICENSE`](LICENSE)) et des résultats agrégés (tables, figures).
+Les figures Grad-CAM montrent des visages moyens et quelques images d'acteurs RAVDESS : ce sont des extraits
+illustratifs, couverts par la licence CC BY-NC-SA 4.0 de RAVDESS, avec attribution à Livingstone & Russo (2018).
 
 ```bash
 bash scripts/download_ravdess.sh data/RAVDESS     # ne garde que les fichiers 01-01-*.mp4 (audio+vidéo, parole)
@@ -137,9 +186,12 @@ l'initialisation et la composition des folds. `tests/test_core.py` vérifie l'ab
 **Ablations.** Audio seul, vidéo seule, fusion précoce et fusion tardive sont entraînés sur les
 mêmes splits et les mêmes graines. Les écarts sont donc appariés (`table_differences_*.csv`).
 
-**Généralisation.** On entraîne sur RAVDESS (20 acteurs, 4 en validation) et on teste sur tout
-CREMA-D. Le changement porte à la fois sur les locuteurs, les phrases, le studio, la qualité vidéo
-(FLV 480×360) et la diversité des acteurs.
+**Généralisation.** On entraîne sur RAVDESS (20 acteurs, 4 en validation) et on teste sur CREMA-D : tout
+le corpus par défaut, 1 539 clips (les 91 acteurs) dans le lancement publié (`data.cremad_max_clips`).
+Le changement porte à la fois sur les locuteurs, les phrases, le studio, la qualité vidéo
+(FLV 480×360) et la diversité des acteurs. Option `eval.target_standardize` : adaptation de domaine non
+supervisée, qui aligne les statistiques des vecteurs cible sur la source. Il faut toujours la rapporter à
+côté du score sans adaptation.
 
 **Incertitude.** On mesure l'ECE (15 bacs, confiance top-1), le score de Brier multiclasse et la NLL,
 **avant et après temperature scaling**. La température est apprise sur la validation RAVDESS uniquement.

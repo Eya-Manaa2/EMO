@@ -8,8 +8,8 @@ IC 95 % de Student sur les graines ; écarts entre modèles estimés par bootstr
 Hasard = 16,7 % d'UAR.
 
 Configs : `configs/cpu_real.yaml` et `configs/cpu_real_adapt.yaml`.
-Rapports complets : `runs/real_cpu/report/`, `runs/real_cpu_adapt/report/` et
-`runs/real_cpu_sans_normalisation_volume/report/`.
+Rapports complets dans ce dépôt : `resultats/real_cpu/` (sans adaptation) et `resultats/real_cpu_adapt/`
+(avec adaptation). Quand on relance le code, ils sont régénérés dans `runs/<exp>/report/`.
 
 ## 1. Ablations, RAVDESS, CV par acteur (acteurs de test jamais vus)
 
@@ -34,8 +34,10 @@ Rapports complets : `runs/real_cpu/report/`, `runs/real_cpu_adapt/report/` et
 | Fusion précoce | 20,1 | **42,7** | 0,47 → 0,22 |
 | Fusion tardive | 22,8 | 38,9 | 0,41 → 0,23 |
 
-\* *Adaptation non supervisée* (`eval.target_standardize: true`) : on aligne la moyenne et l'écart-type de
-chaque dimension des vecteurs CREMA-D sur ceux de RAVDESS. Aucune étiquette CREMA-D n'est utilisée.
+\* *Adaptation de domaine non supervisée* (`eval.target_standardize: true`) : on aligne la moyenne et
+l'écart-type de chaque dimension des vecteurs CREMA-D sur ceux de RAVDESS. Aucune étiquette CREMA-D n'est utilisée,
+mais les statistiques sont calculées sur les clips de test eux-mêmes (adaptation transductive). Le score de
+transfert direct est la colonne « sans adaptation ».
 
 * **La généralisation est le vrai point faible.** Sans adaptation, tous les modèles tombent près du hasard
   et s'écrasent sur 1 ou 2 classes (55 % des clips prédits « fearful » par l'audio, 71 % « sad » par la vidéo).
@@ -48,11 +50,10 @@ chaque dimension des vecteurs CREMA-D sur ceux de RAVDESS. Aucune étiquette CRE
 
 ## 3. Le piège du volume (résultat gardé à dessein)
 
-Le premier passage s'est fait **sans normalisation du volume**. CREMA-D est enregistré environ 4× plus fort
+Le premier passage s'est fait **sans normalisation du volume** (rapport non inclus dans ce dépôt). CREMA-D est enregistré environ 4× plus fort
 que RAVDESS, et le modèle audio prédisait alors « fearful » pour **92 %** des clips CREMA-D, avec 84 % de
 confiance moyenne. Le modèle avait appris le volume comme indice d'émotion. La normalisation RMS à −23 dBFS
-(`preprocess.loudness_dbfs`) est maintenant activée par défaut. Rapport de ce premier passage :
-`runs/real_cpu_sans_normalisation_volume/`.
+(`preprocess.loudness_dbfs`) est maintenant activée par défaut.
 
 ## 4. Biais (genre)
 
