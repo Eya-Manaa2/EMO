@@ -1,0 +1,8 @@
+# Lancement réel effectué sur CPU (4 cœurs) : RAVDESS complet + sous-échantillon CREMA-D
+# stratifié par acteur (1 539 clips, les 91 acteurs). Mêmes réglages que default.yaml sinon.
+base: default.yaml
+exp_name: real_cpu
+device: cpu
+num_workers: 4
+data:
+  cremad_max_clips: 1500

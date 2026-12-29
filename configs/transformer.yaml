@@ -1,0 +1,6 @@
+# Variante : Transformer léger au lieu du GRU (même protocole, mêmes graines).
+base: default.yaml
+exp_name: transformer
+model:
+  temporal: transformer
+  n_layers: 2

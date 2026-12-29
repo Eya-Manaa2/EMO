@@ -1,0 +1,11 @@
+[project]
+name = "emo-mm"
+version = "0.1.0"
+description = "Reconnaissance multimodale des émotions : fusion audio-vidéo, généralisation, calibration"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+include = ["emo*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

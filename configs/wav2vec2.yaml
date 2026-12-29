@@ -1,0 +1,6 @@
+# Variante : encodeur audio wav2vec 2.0 (forme d'onde) au lieu d'AST (log-Mel).
+# Note : l'importance par bandes de fréquences n'est alors pas disponible (occlusion temporelle seulement).
+base: default.yaml
+exp_name: wav2vec2
+encoders:
+  audio: wav2vec2

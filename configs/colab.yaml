@@ -1,0 +1,10 @@
+# Lancement réel sur Google Colab (GPU). Utilisé par notebooks/emo_colab.ipynb.
+# output_dir et cache_dir sont redirigés vers Google Drive par le notebook (survit aux déconnexions).
+base: default.yaml
+exp_name: colab
+num_workers: 2                 # Colab gratuit = 2 cœurs CPU
+data:
+  ravdess_root: /content/data/RAVDESS
+  cremad_root: /content/data/CREMA-D
+encoders:
+  batch_size: 32

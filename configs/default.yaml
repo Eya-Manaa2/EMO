@@ -1,0 +1,88 @@
+# =====================================================================
+# Configuration par défaut : RAVDESS (entraînement) -> CREMA-D (généralisation)
+# Toute clé peut être surchargée en ligne de commande :
+#   python -m emo.cli cv --config configs/default.yaml train.epochs=30 seeds=[0,1]
+# =====================================================================
+exp_name: default
+output_dir: runs            # tout est écrit dans runs/<exp_name>/
+cache_dir: cache            # signaux prétraités + vecteurs extraits
+device: auto                # auto | cuda | cpu | mps
+num_workers: 4
+
+seeds: [0, 1, 2, 3, 4]      # graines : chaque graine refait tout (split CV compris)
+
+# ---------------------------------------------------------------------
+# Données
+# ---------------------------------------------------------------------
+data:
+  ravdess_root: data/RAVDESS     # dossiers Actor_01 ... Actor_24 (fichiers 01-01-*.mp4)
+  cremad_root: data/CREMA-D      # AudioWAV/, VideoFlash/, VideoDemographics.csv
+  # Classes communes aux deux corpus. RAVDESS a aussi "calm" et "surprised" :
+  #   ravdess_calm: drop | neutral   (drop = on retire, neutral = fusionné avec neutre)
+  classes: [neutral, happy, sad, angry, fearful, disgust]
+  ravdess_calm: drop
+  ravdess_intensity: all         # all | normal | strong
+  cremad_max_clips: null         # ex. 2000 pour un test rapide ; null = les 7442 clips
+
+# ---------------------------------------------------------------------
+# 1. Prétraitement
+# ---------------------------------------------------------------------
+preprocess:
+  sample_rate: 16000
+  n_mels: 128                    # 128 bandes : format attendu par AST
+  win_ms: 25
+  hop_ms: 10
+  max_seconds: 10.0
+  loudness_dbfs: -23.0           # normalisation du volume (RMS) ; null = désactivée
+  video_fps: 5                   # images extraites par seconde
+  face_size: 224
+  face_margin: 0.25              # marge autour de la boîte du visage
+  face_detector: haar            # haar (OpenCV, sans téléchargement)
+  jpeg_quality: 90
+
+# ---------------------------------------------------------------------
+# 2. Encodeurs pré-entraînés (gelés) -> séquences de vecteurs
+# ---------------------------------------------------------------------
+encoders:
+  audio: ast                     # ast | wav2vec2 | random (tests)
+  audio_ast_name: MIT/ast-finetuned-audioset-10-10-0.4593
+  audio_w2v_name: facebook/wav2vec2-base
+  audio_rate_hz: 10              # pas de temps de la séquence audio
+  video: resnet50                # resnet50 | resnet18 | random (tests)
+  batch_size: 32
+
+# ---------------------------------------------------------------------
+# 3. Modèle temporel + 4. fusion
+# ---------------------------------------------------------------------
+model:
+  temporal: gru                  # gru | transformer
+  n_steps: 32                    # séquences ré-échantillonnées à n_steps pas
+  d_model: 128
+  n_layers: 1                    # GRU : couches ; Transformer : blocs
+  n_heads: 4
+  dropout: 0.3
+  modality_dropout: 0.1          # fusion précoce : prob. de masquer une modalité à l'entraînement
+
+train:
+  epochs: 60
+  batch_size: 32
+  lr: 1.0e-3
+  weight_decay: 1.0e-2
+  patience: 12                   # early stopping sur la NLL de validation
+  label_smoothing: 0.0           # garder 0 : sinon on fausse l'étude de calibration
+
+# ---------------------------------------------------------------------
+# Évaluation
+# ---------------------------------------------------------------------
+eval:
+  n_folds: 6                     # CV groupée par acteur (4 acteurs de test par fold sur 24)
+  n_val_actors: 2                # acteurs de validation (early stopping + température + poids fusion tardive)
+  ece_bins: 15
+  bootstrap: 2000                # bootstrap par acteur pour les IC
+  late_fusion_grid: 21
+  target_standardize: false      # cross-corpus : aligne moyenne/écart-type des vecteurs cible (sans étiquettes)           # poids w dans [0,1] testés pour la fusion tardive
+
+interpret:
+  n_clips: 48                    # clips analysés (Grad-CAM, occlusion)
+  time_segments: 16
+  freq_bands: 16

@@ -1,0 +1,26 @@
+# Test de bout en bout sur le corpus synthétique (CPU, sans réseau, ~quelques minutes).
+#   python -m emo.synthetic --out data/synthetic
+#   python -m emo.cli all --config configs/smoke.yaml
+base: default.yaml
+exp_name: smoke
+cache_dir: cache_smoke
+device: cpu
+num_workers: 2
+seeds: [0, 1]
+data:
+  ravdess_root: data/synthetic/RAVDESS
+  cremad_root: data/synthetic/CREMA-D
+encoders:
+  audio: random
+  video: random
+train:
+  epochs: 15
+  patience: 5
+eval:
+  n_folds: 4
+  n_val_actors: 2
+  bootstrap: 200
+interpret:
+  n_clips: 12
+  time_segments: 8
+  freq_bands: 8

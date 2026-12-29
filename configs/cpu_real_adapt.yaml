@@ -1,0 +1,5 @@
+# Même lancement que cpu_real.yaml + adaptation non supervisée des vecteurs CREMA-D (cross seulement).
+base: cpu_real.yaml
+exp_name: real_cpu_adapt
+eval:
+  target_standardize: true
